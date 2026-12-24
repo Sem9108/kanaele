@@ -1,4 +1,4 @@
-import { MARKEN, bereit, app, speichern, abrufen, naechstes, zugangFuer } from './daten.js';
+import { MARKEN, bereit, app, speichern, abrufen, naechstes, zugangFuer, vonHand, zahlenVonHand } from './daten.js';
 import { plattformen } from './plattformen.js';
 import { gleich, cookieBauen, cookieGueltig, zu, auf, b64 } from './sicher.js';
 
@@ -39,7 +39,7 @@ async function rueckkehr(url, env, p) {
 
 async function alles(env) {
   const [k, b, i, e, f, s] = await env.DB.batch([
-    env.DB.prepare('SELECT id,marke,plattform,name,handle,url,follower,stand,fehler,trennung,bild IS NOT NULL AS hatBild FROM konten'),
+    env.DB.prepare('SELECT id,marke,plattform,name,handle,url,follower,stand,fehler,trennung,zugang IS NULL AS hand,bild IS NOT NULL AS hatBild FROM konten'),
     env.DB.prepare('SELECT b.id,k.marke m,k.plattform p,b.titel,b.url u,b.am,b.status,b.sek,b.views v,b.likes l,b.kommentare k,b.shares sh,b.saves sa,b.extra,b.bild IS NOT NULL AS b FROM beitraege b JOIN konten k ON k.id=b.konto ORDER BY b.am DESC'),
     env.DB.prepare('SELECT daten FROM ideen ORDER BY neu DESC'),
     env.DB.prepare('SELECT id,antwort FROM entscheidungen'),
@@ -54,6 +54,7 @@ async function alles(env) {
 
 async function bildHolen(env, id) {
   const r = id.startsWith('konto-') ? await env.DB.prepare('SELECT bild FROM konten WHERE id=?').bind(id.slice(6)).first() : await env.DB.prepare('SELECT bild FROM beitraege WHERE id=?').bind(id).first();
+  if (r?.bild?.startsWith('data:image/jpeg;base64,')) return new Response(Uint8Array.from(atob(r.bild.slice(23)), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400', 'x-content-type-options': 'nosniff' } });
   if (!r?.bild?.startsWith('https://')) return new Response(null, { status: 404 });
   const a = await fetch(r.bild, { signal: AbortSignal.timeout(15000) }).catch(() => null), art = a?.headers.get('content-type') || '';
   if (!a?.ok || !/^image\/(jpeg|png|webp|gif|heic|avif)/.test(art)) return new Response(null, { status: 404 });
@@ -62,7 +63,7 @@ async function bildHolen(env, id) {
 
 async function api(req, env, url) {
   const pfad = url.pathname.slice(5).split('/').map(decodeURIComponent), [was, id] = pfad, m = req.method;
-  const koerper = async () => { const t = await req.text(); if (t.length > 3e5) throw new Error('Die Eingabe ist zu groß.'); return JSON.parse(t || '{}'); };
+  const koerper = async () => { const t = await req.text(); if (t.length > (was === 'hand' ? 15e5 : 3e5)) throw new Error('Die Eingabe ist zu groß.'); return JSON.parse(t || '{}'); };
   const db = env.DB;
 
   if (was === 'alles' && m === 'GET') return alles(env);
@@ -90,7 +91,7 @@ async function api(req, env, url) {
   if (was === 'konten') {
     const k = await db.prepare('SELECT * FROM konten WHERE id=?').bind(id || '').first();
     if (!k) return fehler('Dieses Konto gibt es nicht.', 404);
-    if (m === 'POST') return json(await abrufen(env, k));
+    if (m === 'POST') return k.zugang ? json(await abrufen(env, k)) : fehler('Dieses Konto pflegst du von Hand.');
     if (m === 'DELETE') {
       try { await plattformen[k.plattform].widerrufen?.(JSON.parse(await auf(env.APP_PASSWORT, k.zugang))); } catch {}
       await db.batch([
@@ -99,6 +100,14 @@ async function api(req, env, url) {
       ]);
       return json({ ok: true });
     }
+  }
+  if (was === 'hand' && m === 'POST') return json(await vonHand(env, await koerper()));
+  if (was === 'zahlen' && id && m === 'PUT') { await zahlenVonHand(env, id, await koerper()); return json({ ok: true }); }
+  if (was === 'zahlen' && id && m === 'DELETE') {
+    const r = await db.prepare('DELETE FROM beitraege WHERE id=? AND konto IN (SELECT id FROM konten WHERE zugang IS NULL) RETURNING id').bind(id).first();
+    if (!r) return fehler('Dieser Beitrag lässt sich hier nicht löschen.');
+    await db.prepare('DELETE FROM verlauf WHERE beitrag=?').bind(id).run();
+    return json({ ok: true });
   }
   if (was === 'kurve' && m === 'GET') {
     const k = await db.prepare("SELECT k.*, b.ext AS video FROM beitraege b JOIN konten k ON k.id=b.konto WHERE b.id=? AND k.plattform='yt'").bind(id || '').first();

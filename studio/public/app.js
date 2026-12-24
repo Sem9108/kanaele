@@ -184,7 +184,7 @@ function post(g) {
   return [h('div', { css: 'display:flex;gap:16px' }, bild(b, 'gr'), h('div', { css: 'flex:1;display:grid;gap:8px;align-content:start' }, h('h2', { css: 'overflow-wrap:anywhere' }, p.t), h('p', { class: 'z' }, lang(p.tag)), pis(g.map(x => x.p)))),
     g.map(x => { const md = median(mitZahl(D.beitraege.filter(y => y.m === x.m && y.p === x.p && y.status === 'online')).map(y => y.v)), e = x.extra; return h('div', { class: 'box' }, h('div', { class: 'kopf' }, h('span', { class: 'pl' }, svg(PI[x.p], 'pi'), h('b', {}, PN[x.p])), h('span', { class: 'z' }, (x.status === 'geplant' ? 'Geplant, ' : '') + x.uhr + ' Uhr')),
       x.status === 'online' && zahlen([[x.v == null ? '–' : nf.format(x.v), 'Aufrufe'], [x.v != null && md ? nf.format(x.v / md) + '×' : null, 'dein typisches Video'], [x.l == null ? null : nf.format(x.l), 'Likes'], [x.k == null ? null : nf.format(x.k), 'Kommentare'], [x.sh == null ? null : nf.format(x.sh), 'geteilt'], [x.sa == null ? null : nf.format(x.sa), 'gespeichert'], [sek(e.schau), 'im Schnitt geschaut'], [pz(e.ges), 'angesehen'], [pz(e.skip), 'übersprungen'], [e.abos == null ? null : nf.format(e.abos), 'neue Abos']]),
-      x.p === 'yt' && x.status === 'online' && kurveB(x), extern('Auf ' + PN[x.p] + ' ansehen', x.u)); }),
+      x.p === 'yt' && x.status === 'online' && kurveB(x), handK(x) && btn('Zahlen nachtragen', () => oeffne(() => zahlenB(x)), 'l'), extern('Auf ' + PN[x.p] + ' ansehen', x.u)); }),
     p.status === 'online' && btn('Fortsetzung als Idee', () => { const i = neu('Fortsetzung zu „' + p.t + '“', 'Eigenes Video', { bild: b }); malen(0); oeffne(() => detail(i)); }), btn('Schließen', zu, 'l')];
 }
 
@@ -228,14 +228,58 @@ async function frag(i, art) {
 function kontenV() {
   return [h('h2', {}, 'Konten von ' + D.marken[S.m]), Object.keys(PN).map(p => {
     const k = konto(p), an = D.bereit.includes(p);
-    return h('section', { class: 'box' }, h('div', { class: 'kopf' }, h('span', { class: 'pl' }, svg(PI[p], 'pi'), h('h3', {}, PN[p])), h('span', { class: k && !k.trennung ? 'tag on' : 'z' }, k ? (k.trennung ? 'Zugang abgelaufen' : 'Verbunden') : 'Nicht verbunden')),
+    return h('section', { class: 'box' }, h('div', { class: 'kopf' }, h('span', { class: 'pl' }, svg(PI[p], 'pi'), h('h3', {}, PN[p])), h('span', { class: k && !k.trennung ? 'tag on' : 'z' }, k ? (k.trennung ? 'Zugang abgelaufen' : k.hand ? 'Von Hand' : 'Verbunden') : 'Nicht verbunden')),
       k ? [h('p', {}, (k.handle || k.name) + ' · ' + abo(k)), h('p', { class: 'z' }, sync[k.id] ? 'Holt gerade die Daten …' : k.stand ? 'Stand: ' + zeit(k.stand) : 'Noch nicht abgeholt'), k.fehler && h('p', { class: 'fehl' }, k.fehler),
-        h('div', { class: 'zw' }, k.trennung ? btn('Neu verbinden', () => verbinde(p)) : h('button', { class: 'b', type: 'button', disabled: sync[k.id] ? '' : null, on: () => holeKonto(k.id) }, 'Aktualisieren'), btn('Trennen', () => oeffne(() => trenne(k)), 'l'))]
-        : an ? btn(PN[p] + ' verbinden', () => verbinde(p)) : btn('Einrichten', () => oeffne(() => einrichten(p))),
+        k.hand ? [h('div', { class: 'zw' }, btn('Zahlen nachtragen', () => oeffne(() => runde(k))), btn('Reel eintragen', () => oeffne(() => reelB(k)), 'l')), h('div', { class: 'zw' }, dateiKnopf('Datei laden'), btn('Entfernen', () => oeffne(() => trenne(k)), 'l'))] : h('div', { class: 'zw' }, k.trennung ? btn('Neu verbinden', () => verbinde(p)) : h('button', { class: 'b', type: 'button', disabled: sync[k.id] ? '' : null, on: () => holeKonto(k.id) }, 'Aktualisieren'), btn('Trennen', () => oeffne(() => trenne(k)), 'l'))]
+        : an ? btn(PN[p] + ' verbinden', () => verbinde(p)) : btn(p === 'ig' ? 'Mit Meta-Zugang einrichten' : 'Einrichten', () => oeffne(() => einrichten(p)), p === 'ig' ? 'l' : ''),
+      p === 'ig' && !k && btn('Ohne Facebook nutzen', () => oeffne(ohneMeta)),
       an && h('button', { class: 'link', type: 'button', css: 'text-align:left', on: () => oeffne(() => einrichten(p)) }, 'Entwicklerzugang ändern'));
   }),
   h('section', { class: 'box' }, h('div', { class: 'kopf' }, h('h3', {}, 'Claude'), h('span', { class: D.bereit.includes('claude') ? 'tag on' : 'z' }, D.bereit.includes('claude') ? 'Eingeschaltet' : 'Ausgeschaltet')), h('p', {}, 'Prüft Ideen und schreibt Skripte. Das kostet extra über dein Konto bei Anthropic und ist nicht im Claude-Abo enthalten.'), btn(D.bereit.includes('claude') ? 'Schlüssel ändern' : 'Einschalten', () => oeffne(claudeB), 'l')),
   btn('Abmelden', async () => { try { await ruf('abmelden', 'POST'); tor(); } catch (e) { melde(e); } }, 'l')];
+}
+// Instagram ohne Meta-Zugang: Datei laden, Reels eintragen, Zahlen nachtragen.
+const handK = x => D.konten.find(k => k.marke === x.m && k.plattform === x.p)?.hand;
+const zahlF = (l, id, v, p = {}) => { const e = eingabe(l, id, { inputmode: 'decimal', ...p }); e.lastChild.value = v ?? ''; return e; };
+// „1.234“ sind Tausender, „8,2“ ist ein Komma.
+const lesZ = id => { const t = $(id).value.trim(); if (!t) return null; const z = +t.replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); if (!Number.isFinite(z) || z < 0) { $(id).focus(); throw new Error('„' + t + '“ ist keine Zahl.'); } return z; };
+async function tu(f, text) { try { await f(); await laden(); malen(0); toast(text); return true; } catch (e) { melde(e); } }
+const kleinBild = async f => { const m = await createImageBitmap(f), c = document.createElement('canvas'); c.width = 180; c.height = 320; const s = Math.max(180 / m.width, 320 / m.height); c.getContext('2d').drawImage(m, (180 - m.width * s) / 2, (320 - m.height * s) / 2, m.width * s, m.height * s); return c.toDataURL('image/jpeg', 0.7); };
+function zahlenB(x) {
+  const F = [['views', 'Aufrufe', x.v], ['likes', 'Likes', x.l], ['kommentare', 'Kommentare', x.k], ['shares', 'Geteilt', x.sh], ['saves', 'Gespeichert', x.sa], ['schau', 'Im Schnitt geschaut (Sekunden)', x.extra.schau], ['skip', 'Übersprungen (%)', x.extra.skip], ['reich', 'Erreichte Konten', x.extra.reich]];
+  return [h('h2', { css: 'overflow-wrap:anywhere' }, x.t), h('p', { class: 'z' }, 'In Instagram: Reel öffnen, dann „Insights ansehen“. Was du nicht weißt, lässt du leer.'), F.map(([k, l, v]) => zahlF(l, 'z-' + k, v == null ? '' : String(v).replace('.', ','))),
+    btn('Speichern', async () => { if (await tu(() => ruf('zahlen/' + encodeURIComponent(x.id), 'PUT', Object.fromEntries(F.map(([k]) => [k, lesZ('z-' + k)]))), 'Gespeichert')) zu(); }),
+    h('div', { class: 'zw' }, btn('Reel löschen', async () => { if (await tu(() => ruf('zahlen/' + encodeURIComponent(x.id), 'DELETE'), 'Aus der App gelöscht. Auf Instagram bleibt es.')) zu(); }, 'l'), btn('Schließen', zu, 'l'))];
+}
+function runde(k) {
+  const l = D.beitraege.filter(b => b.m === k.marke && b.p === 'ig').slice(0, 12);
+  return [h('h2', {}, 'Zahlen nachtragen'), h('p', { class: 'z' }, 'Die Aufrufe stehen in deinem Instagram-Profil auf jedem Reel. Leere Felder ändern nichts.'), zahlF('Follower (bisher ' + (k.follower ?? 'unbekannt') + ')', 'r-f'),
+    h('div', {}, l.map((b, n) => h('div', { class: 'r' }, bild(b.b ? b.id : null), h('span', {}, h('b', {}, b.t), h('span', { class: 'z', css: 'display:block' }, kurz(b.tag) + (b.v == null ? '' : ', bisher ' + nf.format(b.v)))), h('input', { id: 'r-' + n, inputmode: 'numeric', autocomplete: 'off', placeholder: 'Aufrufe', 'aria-label': 'Aufrufe von ' + b.t, css: 'width:104px' })))),
+    btn('Alle speichern', async () => { let n = 0; if (await tu(async () => { const w = l.map((b, i) => [b, lesZ('r-' + i)]).filter(x => x[1] != null), f = lesZ('r-f'); if (f != null) await ruf('hand', 'POST', { marke: k.marke, handle: k.name, follower: f }); for (const [b, v] of w) { await ruf('zahlen/' + encodeURIComponent(b.id), 'PUT', { views: v }); n++; } }, 'Gespeichert')) zu(); }), btn('Schließen', zu, 'l')];
+}
+function reelB(k) {
+  return [h('h2', {}, 'Reel eintragen'), h('p', { class: 'z' }, 'In Instagram: Teilen, dann „Link kopieren“.'), eingabe('Link zum Reel', 'n-u', { type: 'url', placeholder: 'https://www.instagram.com/reel/…' }), eingabe('Titel', 'n-t', { autocapitalize: 'sentences' }),
+    h('div', { class: 'zw' }, eingabe('Datum', 'n-d', { type: 'date', value: HEUTE(), max: HEUTE() }), eingabe('Uhrzeit', 'n-z', { type: 'time', value: '20:00' })), h('label', {}, h('span', { class: 'z' }, 'Bild (freiwillig, ein Screenshot reicht)'), h('input', { id: 'n-b', type: 'file', accept: 'image/*' })), zahlF('Aufrufe', 'n-v'), zahlF('Likes', 'n-l'),
+    btn('Speichern', async () => { if (await tu(async () => { const t = $('n-t').value.trim(), f = $('n-b').files[0]; if (!t) { $('n-t').focus(); throw new Error('Trage einen Titel ein.'); } await ruf('hand', 'POST', { marke: k.marke, handle: k.name, beitraege: [{ url: $('n-u').value.trim(), titel: t, am: new Date($('n-d').value + 'T' + ($('n-z').value || '20:00')), views: lesZ('n-v'), likes: lesZ('n-l'), bild: f ? await kleinBild(f) : null }] }); }, 'Reel eingetragen')) zu(); }), btn('Schließen', zu, 'l')];
+}
+function dateiKnopf(t, c = 'l') {
+  const e = h('input', { type: 'file', accept: '.json,application/json', class: 'vh', 'aria-label': t, tabindex: -1 }), marke = S.m;
+  e.addEventListener('change', async () => {
+    const f = e.files[0]; if (!f) return; let n = 0;
+    await tu(async () => {
+      let d; try { d = JSON.parse(await f.text()); } catch {}
+      if (d?.art !== 'kanal-studio-instagram' || !Array.isArray(d.beitraege)) throw new Error('Das ist keine Instagram-Datei für diese App.');
+      if (d.marke !== marke) throw new Error('Diese Datei gehört zu ' + (D.marken[d.marke] || 'einem anderen Kanal') + '. Wechsle zuerst den Kanal.');
+      for (let i = 0; i < d.beitraege.length || !i; i += 20) { const x = d.beitraege.slice(i, i + 20); await ruf('hand', 'POST', { marke, handle: d.handle, follower: d.follower, beitraege: x }); n += x.length; }
+    }, 'Datei geladen');
+    if (n && $('dlg').open) zu(); e.value = '';
+  });
+  return h('div', { css: 'display:grid' }, btn(t, () => e.click(), c), e);
+}
+function ohneMeta() {
+  const m = S.m;
+  return [h('h2', {}, 'Instagram ohne Facebook'), h('p', {}, 'Du trägst deine Reels und Zahlen selbst ein oder lädst eine Datei. Alles erscheint in Kalender und Analyse, wird aber nicht von allein aktuell.'), dateiKnopf('Instagram-Datei laden', ''), h('p', { class: 'z' }, 'Oder ohne Datei beginnen:'), eingabe('Instagram-Name', 'h-n', { placeholder: 'elaswonderland' }), zahlF('Follower (freiwillig)', 'h-f'),
+    btn('Konto anlegen', async () => { if (await tu(() => ruf('hand', 'POST', { marke: m, handle: $('h-n').value, follower: lesZ('h-f') }), 'Angelegt. Trage jetzt dein erstes Reel ein.')) zu(); }, 'l'), btn('Schließen', zu, 'l')];
 }
 async function verbinde(p) { try { location.href = (await ruf('verbinden', 'POST', { marke: S.m, plattform: p })).url; } catch (e) { melde(e); } }
 async function holeKonto(id) { sync[id] = 1; if (S.t === 'konten') malen(0); let t; try { const r = await ruf('konten/' + encodeURIComponent(id), 'POST'); t = r.ok ? r.anzahl + ' Beiträge aktualisiert' : r.fehler; delete sync[id]; await laden(); } catch (e) { t = e.message; } delete sync[id]; if (D) malen(0); toast(t); }

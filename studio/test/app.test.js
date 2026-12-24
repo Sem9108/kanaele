@@ -65,3 +65,17 @@ test('Ideen, Termin, Entscheidungen, Claude, Prüfdatei', async t => {
   await n.ruf('/api/pruefdatei', 'PUT', { name: 'tiktokABC.txt', inhalt: 'tiktok-developers-site-verification=ABC' }); assert.equal(await (await s.mf.dispatchFetch(s.basis + '/tiktokABC.txt')).text(), 'tiktok-developers-site-verification=ABC');
   await n.ruf('/api/ideen/i1', 'DELETE'); assert.equal((await n.alles()).ideen.length, 0);
 });
+test('Instagram von Hand: laden, nachtragen, Grenzen', async t => {
+  const { welt, s, n } = await aufbau(t), jpg = 'data:image/jpeg;base64,/9j/4AAQ', r = (c, x) => ({ url: 'https://www.instagram.com/reel/' + c + '/?igsh=1', titel: 'Reel ' + c, am: '2026-12-20T19:00:00Z', ...x });
+  const lade = d => n.ruf('/api/hand', 'POST', { marke: 'ela', handle: '@Test.Ela', ...d }), id = 'ig:AAAAA';
+  assert.equal((await lade({ follower: 38, beitraege: [r('AAAAA', { views: 100, likes: 5, bild: jpg, extra: { skip: 40.5, boese: 1 } }), r('BBBBB')] })).status, 200);
+  let d = await n.alles(), a = d.beitraege.find(b => b.id === id); assert.deepEqual([d.konten[0].hand, d.konten[0].follower, a.v, a.extra], [1, 38, 100, { skip: 40.5 }]);
+  assert.equal((await n.ruf('/bild/' + id)).headers.get('content-type'), 'image/jpeg');
+  await lade({ beitraege: [r('AAAAA')] }); await n.ruf('/api/zahlen/' + id, 'PUT', { views: 250, saves: 3 });
+  d = await n.alles(); a = d.beitraege.find(b => b.id === id); assert.deepEqual([a.v, a.l, a.sa, a.b, d.konten[0].follower], [250, 5, 3, 1, 38]);
+  assert.equal((await (await n.ruf('/api/verlauf/' + id)).json()).verlauf[0].views, 250);
+  for (const x of [{ beitraege: [r('CCCCC', { bild: 'https://fremd.example/x.jpg' })] }, { beitraege: [{ ...r('CCCCC'), url: 'https://fremd.example/reel/CCCCC' }] }, { marke: 'hs' }, { handle: 'anderes' }]) assert.notEqual((await lade(x)).status, 200);
+  const w = await s.mf.getWorker(); await w.scheduled({ cron: '*/10 * * * *' }); assert.equal(welt.aufrufe.length, 0, 'kein Abruf ohne Zugang'); assert.equal((await n.alles()).konten[0].fehler, null);
+  await n.verbinden('hs', 'yt'); await n.ruf('/api/konten/yt:UC1', 'POST'); assert.notEqual((await n.ruf('/api/zahlen/yt:v1', 'PUT', { views: 1 })).status, 200); assert.notEqual((await n.ruf('/api/zahlen/yt:v1', 'DELETE')).status, 200);
+  await n.ruf('/api/zahlen/' + id, 'DELETE'); assert.equal((await n.alles()).beitraege.filter(b => b.p === 'ig').length, 1);
+});
