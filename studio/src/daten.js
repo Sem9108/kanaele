@@ -1,7 +1,7 @@
 import { plattformen, NeuVerbinden } from './plattformen.js';
 import { zu, auf } from './sicher.js';
 
-export const MARKEN = { ela: "Ela's Wonderland", hs: 'Hank and Sem', ge: 'Genial erschaffen' };
+export const MARKEN = { ela: "Ela's Wonderland", hs: 'Hank and Sem', ge: 'Genial erschaffen', ky: 'Kim Yarati' };
 const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS einstellungen (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID',
   `CREATE TABLE IF NOT EXISTS konten (id TEXT PRIMARY KEY, marke TEXT NOT NULL, plattform TEXT NOT NULL, ext TEXT NOT NULL, name TEXT, handle TEXT, bild TEXT, url TEXT, follower INTEGER,

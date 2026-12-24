@@ -79,3 +79,8 @@ test('Instagram von Hand: laden, nachtragen, Grenzen', async t => {
   await n.verbinden('hs', 'yt'); await n.ruf('/api/konten/yt:UC1', 'POST'); assert.notEqual((await n.ruf('/api/zahlen/yt:v1', 'PUT', { views: 1 })).status, 200); assert.notEqual((await n.ruf('/api/zahlen/yt:v1', 'DELETE')).status, 200);
   await n.ruf('/api/zahlen/' + id, 'DELETE'); assert.equal((await n.alles()).beitraege.filter(b => b.p === 'ig').length, 1);
 });
+test('Kim Yarati ist ein eigener Kanal', async t => {
+  const { n } = await aufbau(t); assert.equal((await n.alles()).marken.ky, 'Kim Yarati');
+  assert.equal((await n.verbinden('ky', 'yt')).ziel.get('neu'), 'yt:UC1'); assert.equal((await n.alles()).konten[0].marke, 'ky');
+  assert.match((await n.verbinden('ge', 'yt')).ziel.get('fehler'), /schon bei Kim Yarati verbunden/);
+});
