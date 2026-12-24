@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kanal-studio",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  // Ohne database_id: Cloudflare legt die Datenbank beim ersten Deploy selbst an.
+  "d1_databases": [{ "binding": "DB", "database_name": "kanal-studio" }],
+  // Alle 10 Minuten wird höchstens ein Konto aktualisiert, jedes Konto etwa alle 3 Stunden.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "observability": { "enabled": true }
+}
